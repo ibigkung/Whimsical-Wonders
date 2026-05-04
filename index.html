@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Whimsical Wonders</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sky-blue: #4ECDC4;
+      --bright-yellow: #FFE66D;
+      --pink: #FF6B9D;
+      --light-green: #7ED957;
+      --gold: #FFD700;
+      --bg-primary: #0f172a;
+      --glass-bg: rgba(30, 41, 59, 0.7);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --text-main: #f8fafc;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: 'Fredoka', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .title-font {
+      font-family: 'Nunito', sans-serif;
+    }
+
+    /* --- Dynamic Background --- */
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.6;
+    }
+
+    /* --- App Container --- */
+    .app-container {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --- Glassmorphism Components --- */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+    }
+
+    /* --- Layouts --- */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      padding: 16px;
+      padding-bottom: 80px; /* Space for bottom nav */
+    }
+
+    .screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    @media (min-width: 768px) {
+      .screen {
+        padding-bottom: 16px;
+        padding-right: 100px; /* Space for sidebar */
+      }
+    }
+
+    /* --- Buttons --- */
+    .btn-play {
+      position: relative;
+      padding: 16px 48px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      background: linear-gradient(135deg, var(--bright-yellow), #ffc107);
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #cc9900, 0 10px 20px rgba(0,0,0,0.2);
+      transition: transform 0.1s;
+      will-change: transform;
+    }
+
+    .btn-play:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #cc9900;
+    }
+
+    @media (hover: hover) {
+      .btn-play:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 0 #cc9900, 0 15px 30px rgba(0,0,0,0.3);
+      }
+      .btn-play:active {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 #cc9900;
+      }
+    }
+
+    /* --- Cards --- */
+    .card-wrapper {
+      perspective: 1000px;
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+      border-radius: 12px;
+    }
+
+    .card.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card.matched {
+      animation: match-pop 0.4s ease-out;
+    }
+
+    .card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      overflow: hidden;
+    }
+
+    .card-back {
+      background: linear-gradient(145deg, #334155, #1e293b);
+      border: 2px solid rgba(255,255,255,0.1);
+    }
+
+    .card-front {
+      background: #fff;
+      transform: rotateY(180deg);
+      border: 2px solid #fff;
+    }
+
+    .card-icon svg {
+      width: 70%;
+      height: 70%;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+    }
+
+    .card.hint .card-back {
+      box-shadow: 0 0 15px var(--light-green);
+      border-color: var(--light-green);
+    }
+
+    @keyframes match-pop {
+      0% { transform: rotateY(180deg) scale(1); }
+      50% { transform: rotateY(180deg) scale(1.1); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+
+    @keyframes card-shake {
+      0%, 100% { transform: rotateY(180deg) translateX(0); }
+      25% { transform: rotateY(180deg) translateX(-5px); }
+      75% { transform: rotateY(180deg) translateX(5px); }
+    }
+
+    .card.shake {
+      animation: card-shake 0.3s ease-in-out;
+    }
+
+    /* --- Grid System --- */
+    #game-grid {
+      display: grid;
+      gap: 8px;
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* --- Navigation --- */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 70px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 100;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    @media (min-width: 768px) {
+      .bottom-nav {
+        top: 0;
+        bottom: 0;
+        right: auto;
+        left: auto;
+        width: 80px;
+        height: 100%;
+        flex-direction: column;
+        justify-content: center;
+        border-radius: 0 20px 20px 0;
+      }
+    }
+
+    .nav-item {
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: color 0.2s, transform 0.2s;
+      padding: 8px;
+    }
+
+    .nav-item.active {
+      color: var(--bright-yellow);
+      transform: scale(1.1);
+    }
+
+    .nav-item svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* --- Modals --- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-content {
+      width: 100%;
+      max-width: 400px;
+      border-radius: 24px;
+      padding: 32px;
+      text-align: center;
+      transform: scale(0.9);
+      transition: transform 0.3s;
+    }
+
+    .modal-overlay.active .modal-content {
+      transform: scale(1);
+    }
+
+    /* --- HUD --- */
+    .game-hud {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 600px;
+      margin-bottom: 16px;
+      padding: 0 8px;
+    }
+
+    .hud-item {
+      text-align: center;
+      min-width: 60px;
+    }
+
+    .hud-value {
+      font-family: 'Nunito', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--bright-yellow);
+      line-height: 1;
+    }
+
+    .hud-label {
+      font-size: 0.7rem;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+
+    .powerups-container {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .pwr-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .pwr-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+      transform: scale(0.9);
+    }
+
+    .pwr-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    @media (hover: hover) {
+      .pwr-btn:hover:not(:disabled) {
+        background: rgba(255,255,255,0.2);
+        border-color: var(--bright-yellow);
+      }
+    }
+
+    .pwr-count {
+      position: absolute;
+      bottom: -4px;
+      right: -4px;
+      background: var(--bright-yellow);
+      color: #000;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* --- Utility --- */
+    .invisible {
+      visibility: hidden;
+    }
+    
+    .footer-credit {
+      position: absolute;
+      bottom: 16px;
+      font-size: 0.75rem;
+      opacity: 0.4;
+      text-align: center;
+      width: 100%;
+    }
+
+    /* Animations */
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .float-anim {
+      animation: float 3s ease-in-out infinite;
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dynamic Background -->
+  <canvas id="bgCanvas"></canvas>
+
+  <!-- Main App -->
+  <div class="app-container">
+    
+    <!-- Start Screen -->
+    <div id="screen-home" class="screen active">
+      <div class="float-anim mb-4">
+        <svg width="80" height="80" viewBox="0 0 100 100" fill="none">
+             <path d="M50 10 L61 40 L95 40 L68 60 L79 90 L50 72 L21 90 L32 60 L5 40 L39 40 Z" fill="#FFE66D" stroke="#FFD700" stroke-width="2"/>
+        </svg>
+      </div>
+      <h1 class="title-font text-4xl md:text-6xl font-black text-center mb-2" style="color: var(--bright-yellow); text-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+        Whimsical Wonders
+      </h1>
+      <p class="text-lg opacity-80 mb-10">Memory Adventure</p>
+      
+      <button class="btn-play mb-6" onclick="UI.navTo('levels')">Play</button>
+      
+      <div class="glass-panel rounded-xl p-4 mt-4 max-w-xs text-center cursor-pointer hover:border-yellow-400 transition-colors" onclick="Game.startDaily()">
+        <div class="flex items-center justify-center gap-3">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="var(--gold)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <div class="text-left">
+            <div class="font-bold text-sm">Daily Challenge</div>
+            <div class="text-xs opacity-70" id="daily-status">Play for rewards</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="footer-credit">Powered by IBIGKUNG | 2026</div>
+    </div>
+
+    <!-- Level Select Screen -->
+    <div id="screen-levels" class="screen">
+      <h2 class="title-font text-2xl font-bold mb-6" style="color: var(--bright-yellow);">Select Level</h2>
+      
+      <div class="glass-panel rounded-xl p-4 mb-6 flex items-center gap-4 cursor-pointer" onclick="Game.toggleZen()">
+        <div class="flex-1">
+          <div class="font-bold">Zen Mode</div>
+          <div class="text-xs opacity-70">No timer, relaxed gameplay</div>
+        </div>
+        <div id="zen-toggle" class="w-12 h-7 rounded-full bg-gray-700 relative transition-colors">
+          <div class="absolute w-5 h-5 bg-white rounded-full top-1 left-1 transition-transform zen-knob"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 w-full max-w-sm" id="level-container"></div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="screen-game" class="screen">
+      <div class="game-hud glass-panel rounded-full px-6 py-2">
+        <div class="hud-item">
+          <div class="hud-value" id="hud-moves">0</div>
+          <div class="hud-label">Moves</div>
+        </div>
+        <div class="hud-item" id="timer-box">
+          <div class="hud-value" id="hud-time">60</div>
+          <div class="hud-label">Time</div>
+        </div>
+        <div class="hud-item">
+          <div class="hud-value" id="hud-match">0/6</div>
+          <div class="hud-label">Match</div>
+        </div>
+      </div>
+
+      <div class="powerups-container">
+        <button class="pwr-btn glass-panel" id="pwr-wand" onclick="Powerup.use('wand')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 5.6L10 7 8.6 4.5 10 2 7.5 3.4 5 2l1.4 2.5L5 7zM19.5 15.4L17 14l1.4 2.5L17 19l2.5-1.4L22 19l-1.4-2.5L22 14z"/></svg>
+          <span class="pwr-count" id="cnt-wand">1</span>
+        </button>
+        <button class="pwr-btn glass-panel" id="pwr-hourglass" onclick="Powerup.use('hourglass')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2v6h.01L6 8.01 10 12l-4 4 .01.01H6V22h12v-5.99h-.01L18 16l-4-4 4-3.99-.01-.01H18V2H6z"/></svg>
+          <span class="pwr-count" id="cnt-hourglass">1</span>
+        </button>
+        <button class="pwr-btn glass-panel" id="pwr-magnet" onclick="Powerup.use('magnet')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7v6a9 9 0 0 0 9 9 9 9 0 0 0 9-9V7h-4v6a5 5 0 0 1-5 5 5 5 0 0 1-5-5V7H3z"/></svg>
+          <span class="pwr-count" id="cnt-magnet">2</span>
+        </button>
+      </div>
+
+      <div id="game-grid"></div>
+    </div>
+
+    <!-- Sticker Screen -->
+    <div id="screen-stickers" class="screen">
+      <h2 class="title-font text-2xl font-bold mb-6" style="color: var(--bright-yellow);">Sticker Book</h2>
+      <div class="grid grid-cols-4 gap-3 w-full max-w-md overflow-y-auto" id="sticker-container" style="max-height: 60vh;"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="bottom-nav glass-panel">
+      <button class="nav-item" onclick="UI.navTo('home')" data-nav="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span class="text-xs">Home</span>
+      </button>
+      <button class="nav-item" onclick="UI.navTo('levels')" data-nav="levels">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span class="text-xs">Levels</span>
+      </button>
+      <button class="nav-item" onclick="UI.navTo('stickers')" data-nav="stickers">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="text-xs">Stickers</span>
+      </button>
+      <button class="nav-item" onclick="UI.toggleSettings()" data-nav="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="text-xs">Settings</span>
+      </button>
+    </nav>
+
+    <!-- Modals -->
+    <div id="modal-victory" class="modal-overlay">
+      <div class="modal-content glass-panel">
+        <h2 class="title-font text-3xl font-bold mb-2" style="color: var(--bright-yellow);" id="modal-title">Level Complete!</h2>
+        <div class="flex justify-center gap-1 my-4" id="modal-stars"></div>
+        <div class="flex justify-center gap-6 text-center my-4">
+          <div>
+            <div class="text-2xl font-bold" id="res-moves">0</div>
+            <div class="text-xs opacity-70">Moves</div>
+          </div>
+          <div id="res-time-box">
+            <div class="text-2xl font-bold" id="res-time">0</div>
+            <div class="text-xs opacity-70">Seconds Left</div>
+          </div>
+        </div>
+        <div class="bg-black/20 rounded-lg p-3 mb-4 text-sm" id="res-reward"></div>
+        <button class="btn-play w-full text-base" id="btn-next">Next Level</button>
+        <button class="mt-3 text-sm opacity-60 hover:opacity-100" onclick="UI.navTo('levels')">Back to Menu</button>
+      </div>
+    </div>
+    
+    <div id="modal-settings" class="modal-overlay">
+      <div class="modal-content glass-panel text-left">
+        <h2 class="title-font text-xl font-bold mb-6 text-center" style="color: var(--bright-yellow);">Settings</h2>
+        
+        <div class="flex justify-between items-center mb-4">
+          <span>Sound Effects</span>
+          <div class="w-12 h-7 rounded-full bg-gray-700 relative cursor-pointer" onclick="Audio.toggle()">
+            <div id="set-sound-knob" class="absolute w-5 h-5 bg-white rounded-full top-1 left-1 transition-transform"></div>
+          </div>
+        </div>
+        
+        <div class="flex justify-between items-center mb-4">
+          <span>Ghost Cards (Helper)</span>
+          <div class="w-12 h-7 rounded-full bg-gray-700 relative cursor-pointer" onclick="Settings.toggle('ghost')">
+            <div id="set-ghost-knob" class="absolute w-5 h-5 bg-white rounded-full top-1 left-1 transition-transform"></div>
+          </div>
+        </div>
+
+        <div class="flex justify-between items-center mb-4">
+          <span>Accessibility Mode</span>
+          <div class="w-12 h-7 rounded-full bg-gray-700 relative cursor-pointer" onclick="Settings.toggle('access')">
+            <div id="set-access-knob" class="absolute w-5 h-5 bg-white rounded-full top-1 left-1 transition-transform"></div>
+          </div>
+        </div>
+
+        <button class="btn-play w-full mt-4 text-sm" onclick="UI.toggleSettings()">Done</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // --- Core State ---
+    const State = {
+      screen: 'home',
+      level: 1,
+      zen: false,
+      moves: 0,
+      matches: 0,
+      totalPairs: 0,
+      time: 60,
+      timer: null,
+      cards: [],
+      flipped: [],
+      locked: false,
+      combo: 0,
+      misses: 0,
+      unlockedLevels: 1,
+      stars: {},
+      stickers: new Set(['cat']),
+      powerups: { wand: 1, hourglass: 1, magnet: 2 },
+      dailyDone: false,
+      settings: { sound: true, ghost: true, access: false }
+    };
+
+    // --- Configuration ---
+    const Config = [
+      { g: [4, 3], p: 6, t: 60, f: 0, s: false, n: "Blueberry Clouds" },
+      { g: [4, 4], p: 8, t: 80, f: 0, s: false, n: "Lemon Fields" },
+      { g: [4, 4], p: 8, t: 70, f: 2, s: false, n: "Strawberry Hills" },
+      { g: [5, 4], p: 10, t: 90, f: 2, s: false, n: "Minty Meadows" },
+      { g: [5, 4], p: 10, t: 80, f: 3, s: true, n: "Caramel Canyon" },
+      { g: [6, 5], p: 15, t: 120, f: 4, s: true, n: "Cookie Kingdom" }
+    ];
+
+    // --- Icons ---
+    const Icons = {
+      cat: `<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="30" fill="#FF6B9D"/><circle cx="50" cy="52" r="25" fill="#FFB6C1"/><circle cx="42" cy="48" r="4" fill="#333"/><circle cx="58" cy="48" r="4" fill="#333"/><path d="M46 62 Q50 66 54 62" stroke="#333" stroke-width="2" fill="none"/><path d="M25 30 L35 50 L25 45 Z" fill="#FFB6C1"/><path d="M75 30 L65 50 L75 45 Z" fill="#FFB6C1"/></svg>`,
+      dog: `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="55" rx="28" ry="25" fill="#D2691E"/><ellipse cx="50" cy="52" rx="23" ry="20" fill="#F4A460"/><circle cx="42" cy="48" r="5" fill="#333"/><circle cx="58" cy="48" r="5" fill="#333"/><ellipse cx="50" cy="60" rx="8" ry="6" fill="#333"/></svg>`,
+      lion: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="35" fill="#DAA520"/><circle cx="50" cy="55" r="22" fill="#FFD700"/><circle cx="43" cy="52" r="4" fill="#333"/><circle cx="57" cy="52" r="4" fill="#333"/><ellipse cx="50" cy="62" rx="6" ry="4" fill="#333"/></svg>`,
+      panda: `<svg viewBox="0 0 100 100"><circle cx="50" cy="55" r="28" fill="white"/><ellipse cx="35" cy="35" rx="12" ry="10" fill="#333"/><ellipse cx="65" cy="35" rx="12" ry="10" fill="#333"/><ellipse cx="38" cy="50" rx="10" ry="8" fill="#333"/><ellipse cx="62" cy="50" rx="10" ry="8" fill="#333"/></svg>`,
+      saturn: `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="50" rx="45" ry="8" fill="#C0A080" transform="rotate(-20 50 50)"/><circle cx="50" cy="50" r="25" fill="#F4D03F"/></svg>`,
+      earth: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="#4ECDC4"/><path d="M30 40 Q40 35 45 45 Q50 55 40 60 Q30 65 35 50 Z" fill="#7ED957"/><path d="M55 35 Q65 30 70 40 Q75 50 65 55 Q55 60 60 45 Z" fill="#7ED957"/></svg>`,
+      sun: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="22" fill="#FFD700"/><g fill="#FFA500"><rect x="48" y="8" width="4" height="15" transform="rotate(0 50 50)"/><rect x="48" y="8" width="4" height="15" transform="rotate(90 50 50)"/><rect x="48" y="8" width="4" height="15" transform="rotate(180 50 50)"/><rect x="48" y="8" width="4" height="15" transform="rotate(270 50 50)"/></g></svg>`,
+      pizza: `<svg viewBox="0 0 100 100"><path d="M50 15 L85 80 L15 80 Z" fill="#F4A460"/><circle cx="45" cy="45" r="6" fill="#DC143C"/><circle cx="60" cy="55" r="6" fill="#DC143C"/><circle cx="40" cy="60" r="6" fill="#DC143C"/></svg>`,
+      apple: `<svg viewBox="0 0 100 100"><ellipse cx="50" cy="55" rx="25" ry="28" fill="#FF6B6B"/><path d="M50 28 Q55 20 60 25" stroke="#8B4513" stroke-width="4" fill="none"/></svg>`,
+      cupcake: `<svg viewBox="0 0 100 100"><path d="M30 70 L35 50 L65 50 L70 70 Z" fill="#DEB887"/><ellipse cx="50" cy="50" rx="22" ry="15" fill="#FFB6C1"/><circle cx="50" cy="38" r="5" fill="#FFD700"/></svg>`,
+      rocket: `<svg viewBox="0 0 100 100"><path d="M50 10 Q65 30 65 55 L50 65 L35 55 Q35 30 50 10" fill="#4ECDC4"/><circle cx="50" cy="35" r="8" fill="#87CEEB"/></svg>`,
+      star: `<svg viewBox="0 0 100 100"><path d="M50 10 L61 40 L95 40 L68 60 L79 90 L50 72 L21 90 L32 60 L5 40 L39 40 Z" fill="#FFD700"/></svg>`,
+      golden: `<svg viewBox="0 0 100 100"><defs><linearGradient id="gg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#FFD700"/><stop offset="100%" style="stop-color:#FFA500"/></linearGradient></defs><circle cx="50" cy="50" r="35" fill="url(#gg)"/><path d="M50 15 L58 38 L82 38 L63 53 L70 78 L50 62 L30 78 L37 53 L18 38 L42 38 Z" fill="#FFF8DC"/></svg>`
+    };
+    const IconKeys = Object.keys(Icons).filter(k => k !== 'golden');
+
+    // --- Background Animation (Canvas) ---
+    const CanvasBg = {
+      el: null,
+      ctx: null,
+      blobs: [],
+      w: 0, h: 0,
+      
+      init() {
+        this.el = document.getElementById('bgCanvas');
+        if(!this.el) return;
+        this.ctx = this.el.getContext('2d');
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        
+        // Create blobs
+        const colors = ['#4ECDC4', '#FF6B9D', '#FFE66D', '#7ED957'];
+        for(let i=0; i<4; i++) {
+          this.blobs.push({
+            x: Math.random() * this.w,
+            y: Math.random() * this.h,
+            r: 100 + Math.random() * 150,
+            color: colors[i],
+            vx: (Math.random() - 0.5) * 0.5,
+            vy: (Math.random() - 0.5) * 0.5
+          });
+        }
+        this.animate();
+      },
+      
+      resize() {
+        this.w = window.innerWidth;
+        this.h = window.innerHeight;
+        this.el.width = this.w;
+        this.el.height = this.h;
+      },
+      
+      animate() {
+        if(!this.ctx) return;
+        this.ctx.clearRect(0, 0, this.w, this.h);
+        
+        this.blobs.forEach(b => {
+          b.x += b.vx;
+          b.y += b.vy;
+          
+          if(b.x < -b.r) b.x = this.w + b.r;
+          if(b.x > this.w + b.r) b.x = -b.r;
+          if(b.y < -b.r) b.y = this.h + b.r;
+          if(b.y > this.h + b.r) b.y = -b.r;
+          
+          const safeR = Math.max(1, b.r);
+          const grad = this.ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, safeR);
+          grad.addColorStop(0, b.color);
+          grad.addColorStop(1, 'transparent');
+          
+          this.ctx.fillStyle = grad;
+          this.ctx.beginPath();
+          this.ctx.arc(b.x, b.y, safeR, 0, Math.PI * 2);
+          this.ctx.fill();
+        });
+        
+        requestAnimationFrame(() => this.animate());
+      }
+    };
+
+    // --- Audio Engine ---
+    const Audio = {
+      ctx: null,
+      enabled: true,
+      
+      init() {
+        if(this.ctx) return;
+        try {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          this.unlock();
+        } catch(e) {}
+      },
+      
+      unlock() {
+        const unlocker = () => {
+          if(this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          document.body.removeEventListener('touchstart', unlocker);
+          document.body.removeEventListener('click', unlocker);
+        };
+        document.body.addEventListener('touchstart', unlocker, {once: true});
+        document.body.addEventListener('click', unlocker, {once: true});
+      },
+      
+      play(freq, dur, type='sine', vol=0.3) {
+        if(!this.enabled || !this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + dur);
+        } catch(e){}
+      },
+      
+      flip() { this.play(800, 0.05); },
+      match() { this.play(523, 0.1); setTimeout(()=>this.play(784, 0.1), 100); },
+      wrong() { this.play(200, 0.2, 'sawtooth', 0.1); },
+      win() { [0,100,200,300].forEach(t => setTimeout(()=>this.play(400+t, 0.15), t)); },
+      power() { this.play(900, 0.1); setTimeout(()=>this.play(1200, 0.15), 100); },
+      
+      toggle() {
+        this.enabled = !this.enabled;
+        Settings.updateUI();
+      }
+    };
+
+    // --- Settings ---
+    const Settings = {
+      toggle(key) {
+        if(key === 'ghost') State.settings.ghost = !State.settings.ghost;
+        if(key === 'access') State.settings.access = !State.settings.access;
+        this.updateUI();
+      },
+      
+      updateUI() {
+        const sKnob = document.getElementById('set-sound-knob');
+        const gKnob = document.getElementById('set-ghost-knob');
+        const aKnob = document.getElementById('set-access-knob');
+        
+        if(sKnob) sKnob.style.transform = Audio.enabled ? 'translateX(20px)' : '';
+        if(gKnob) gKnob.style.transform = State.settings.ghost ? 'translateX(20px)' : '';
+        if(aKnob) aKnob.style.transform = State.settings.access ? 'translateX(20px)' : '';
+        
+        // Update colors
+        if(sKnob?.parentElement) sKnob.parentElement.style.background = Audio.enabled ? '#4ECDC4' : '';
+        if(gKnob?.parentElement) gKnob.parentElement.style.background = State.settings.ghost ? '#4ECDC4' : '';
+        if(aKnob?.parentElement) aKnob.parentElement.style.background = State.settings.access ? '#4ECDC4' : '';
+      }
+    };
+
+    // --- UI Controller ---
+    const UI = {
+      navTo(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(`screen-${screenId}`).classList.add('active');
+        
+        document.querySelectorAll('.nav-item').forEach(n => {
+          n.classList.toggle('active', n.dataset.nav === screenId);
+        });
+        
+        State.screen = screenId;
+        
+        if(screenId === 'levels') LevelSelect.render();
+        if(screenId === 'stickers') StickerBook.render();
+        if(screenId === 'home') Home.updateDailyStatus();
+      },
+      
+      toggleSettings() {
+        document.getElementById('modal-settings').classList.toggle('active');
+      }
+    };
+
+    // --- Home Module ---
+    const Home = {
+      updateDailyStatus() {
+        const lastPlayed = parseInt(localStorage.getItem('ww_daily') || '0');
+        const today = this.getDailySeed();
+        const statusEl = document.getElementById('daily-status');
+        
+        if(lastPlayed === today) {
+          State.dailyDone = true;
+          if(statusEl) statusEl.textContent = "Completed today!";
+        } else {
+          State.dailyDone = false;
+          if(statusEl) statusEl.textContent = "Play for Golden Sticker!";
+        }
+      },
+      
+      getDailySeed() {
+        const d = new Date();
+        return d.getFullYear() * 10000 + (d.getMonth()+1) * 100 + d.getDate();
+      }
+    };
+
+    // --- Level Select Module ---
+    const LevelSelect = {
+      render() {
+        const container = document.getElementById('level-container');
+        if(!container) return;
+        container.innerHTML = '';
+        
+        Config.forEach((c, i) => {
+          const lvl = i + 1;
+          const unlocked = lvl <= State.unlockedLevels;
+          const stars = State.stars[lvl] || 0;
+          
+          const btn = document.createElement('button');
+          btn.className = `aspect-square rounded-xl flex flex-col items-center justify-center font-bold transition-all ${unlocked ? 'bg-white/10 hover:bg-white/20 border border-white/10' : 'bg-black/20 opacity-50'}`;
+          btn.innerHTML = `
+            <span class="text-2xl">${unlocked ? lvl : '🔒'}</span>
+            <div class="flex gap-1 mt-1">
+              ${[1,2,3].map(s => `<svg class="w-3 h-3" fill="${s<=stars ? '#FFE66D' : '#333'}" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`).join('')}
+            </div>
+          `;
+          if(unlocked) btn.onclick = () => Game.startLevel(lvl);
+          container.appendChild(btn);
+        });
+        
+        // Zen toggle visual
+        const toggle = document.getElementById('zen-toggle');
+        const knob = toggle.querySelector('div');
+        toggle.style.background = State.zen ? '#4ECDC4' : '';
+        knob.style.transform = State.zen ? 'translateX(20px)' : '';
+      }
+    };
+
+    // --- Sticker Book Module ---
+    const StickerBook = {
+      render() {
+        const container = document.getElementById('sticker-container');
+        if(!container) return;
+        container.innerHTML = '';
+        
+        Object.keys(Icons).forEach(key => {
+          const unlocked = State.stickers.has(key);
+          const isGolden = key === 'golden';
+          
+          const item = document.createElement('div');
+          item.className = `aspect-square rounded-xl flex items-center justify-center border ${unlocked ? (isGolden ? 'bg-gradient-to-br from-yellow-400 to-orange-500 border-yellow-300' : 'bg-white border-gray-200') : 'bg-white/5 border-white/10'}`;
+          item.innerHTML = Icons[key];
+          item.style.opacity = unlocked ? '1' : '0.2';
+          item.style.filter = unlocked ? 'none' : 'grayscale(1)';
+          
+          container.appendChild(item);
+        });
+      }
+    };
+
+    // --- Game Core ---
+    const Game = {
+      startLevel(lvl) {
+        State.level = lvl;
+        State.zen = false;
+        this.init();
+      },
+      
+      startDaily() {
+        State.level = 0; // Special ID for daily
+        State.zen = false;
+        this.init();
+      },
+      
+      toggleZen() {
+        State.zen = !State.zen;
+        LevelSelect.render();
+      },
+      
+      init() {
+        // Clear previous
+        clearInterval(State.timer);
+        State.moves = 0;
+        State.matches = 0;
+        State.combo = 0;
+        State.misses = 0;
+        State.flipped = [];
+        State.locked = false;
+        State.cards = [];
+        
+        // Config
+        let cfg;
+        if(State.level === 0) {
+          cfg = { g: [5,4], p: 10, t: 90, f: 2, s: true, n: "Daily Challenge" };
+        } else {
+          cfg = Config[State.level - 1];
+        }
+        
+        State.totalPairs = cfg.p;
+        State.time = cfg.t;
+        
+        UI.navTo('game');
+        
+        // Header
+        document.getElementById('timer-box').style.display = State.zen ? 'none' : 'block';
+        this.updateHUD();
+        
+        // Generate Cards
+        const keys = [...IconKeys].sort(() => Math.random() - 0.5).slice(0, cfg.p);
+        const pairs = [...keys, ...keys].sort(() => Math.random() - 0.5);
+        
+        // Frozen indices
+        const frozenIdx = new Set();
+        while(frozenIdx.size < cfg.f) frozenIdx.add(Math.floor(Math.random() * pairs.length));
+        
+        pairs.forEach((icon, idx) => {
+          State.cards.push({
+            id: idx,
+            icon: icon,
+            flipped: false,
+            matched: false,
+            frozen: frozenIdx.has(idx)
+          });
+        });
+        
+        this.renderGrid(cfg.g[0], cfg.g[1]);
+        Powerup.updateUI();
+        
+        if(!State.zen) this.startTimer();
+      },
+      
+      renderGrid(cols, rows) {
+        const grid = document.getElementById('game-grid');
+        if(!grid) return;
+        grid.innerHTML = '';
+        grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        
+        // Dynamic card size calculation
+        const contW = grid.offsetWidth;
+        const contH = window.innerHeight - 250; // Approx HUD + Nav space
+        const cardW = (contW - ((cols-1)*8)) / cols;
+        const cardH = (contH - ((rows-1)*8)) / rows;
+        const size = Math.min(cardW, cardH, 100); // Cap at 100px
+        grid.style.height = `${size * rows + (rows-1)*8}px`;
+        
+        State.cards.forEach((c, idx) => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'card-wrapper';
+          wrapper.style.height = `${size}px`;
+          
+          const card = document.createElement('div');
+          card.className = `card ${c.frozen ? 'frozen' : ''}`;
+          card.dataset.id = idx;
+          
+          // Icon HTML
+          const accessClass = State.settings.access ? 'pattern-stripes' : '';
+          const ghostDiv = State.settings.ghost ? `<div class="ghost-icon">${Icons[c.icon]}</div>` : '';
+          
+          card.innerHTML = `
+            <div class="card-face card-back">
+              <svg class="w-1/3 h-1/3 opacity-30" viewBox="0 0 100 100"><path d="M50 10 L61 40 L95 40 L68 60 L79 90 L50 72 L21 90 L32 60 L5 40 L39 40 Z" fill="white"/></svg>
+            </div>
+            <div class="card-face card-front ${accessClass}">
+              <div class="card-icon">${Icons[c.icon]}</div>
+              ${ghostDiv}
+            </div>
+          `;
+          
+          card.onclick = () => this.onCardClick(idx);
+          wrapper.appendChild(card);
+          grid.appendChild(wrapper);
+          
+          // Stagger animation
+          setTimeout(() => {
+            card.style.opacity = '1';
+            card.style.transform = 'scale(1)';
+          }, idx * 30);
+        });
+      },
+      
+      onCardClick(idx) {
+        const card = State.cards[idx];
+        const el = document.querySelector(`.card[data-id="${idx}"]`);
+        if(!el || State.locked || card.flipped || card.matched) return;
+        
+        Audio.init(); // Ensure audio unlocked
+        
+        // Unfreeze
+        if(card.frozen) {
+          card.frozen = false;
+          el.classList.remove('frozen');
+          el.classList.add('ice-break');
+          Audio.play(1200, 0.05);
+          setTimeout(() => el.classList.remove('ice-break'), 300);
+          return;
+        }
+        
+        // Flip
+        card.flipped = true;
+        el.classList.add('flipped');
+        Audio.flip();
+        State.flipped.push(idx);
+        
+        if(State.flipped.length === 2) {
+          State.moves++;
+          this.updateHUD();
+          this.checkMatch();
+        }
+      },
+      
+      checkMatch() {
+        State.locked = true;
+        const [i1, i2] = State.flipped;
+        const c1 = State.cards[i1];
+        const c2 = State.cards[i2];
+        const el1 = document.querySelector(`.card[data-id="${i1}"]`);
+        const el2 = document.querySelector(`.card[data-id="${i2}"]`);
+        
+        if(c1.icon === c2.icon) {
+          // Match
+          c1.matched = c2.matched = true;
+          State.matches++;
+          State.combo++;
+          State.misses = 0;
+          
+          setTimeout(() => {
+            el1.classList.add('matched');
+            el2.classList.add('matched');
+            Audio.match();
+            Particles.burst(el1);
+            Particles.burst(el2);
+            
+            State.stickers.add(c1.icon);
+            this.updateHUD();
+            
+            if(State.matches === State.totalPairs) {
+              setTimeout(() => this.victory(), 300);
+            }
+            
+            State.flipped = [];
+            State.locked = false;
+          }, 300);
+        } else {
+          // Miss
+          State.combo = 0;
+          State.misses++;
+          
+          setTimeout(() => {
+            el1.classList.add('shake');
+            el2.classList.add('shake');
+            Audio.wrong();
+            
+            // Ghost effect
+            if(State.settings.ghost) {
+              el1.classList.add('show-ghost');
+              el2.classList.add('show-ghost');
+            }
+            
+            // Shuffle check
+            const cfg = State.level === 0 ? {s:true} : Config[State.level-1];
+            if(cfg.s && State.misses >= 3) {
+              this.shuffle();
+            }
+            
+            setTimeout(() => {
+              el1.classList.remove('flipped', 'shake', 'show-ghost');
+              el2.classList.remove('flipped', 'shake', 'show-ghost');
+              c1.flipped = c2.flipped = false;
+              State.flipped = [];
+              State.locked = false;
+            }, 500);
+          }, 400);
+        }
+      },
+      
+      shuffle() {
+        State.misses = 0;
+        const unmatched = State.cards.filter(c => !c.matched && !c.flipped);
+        if(unmatched.length < 4) return;
+        
+        // Randomize icons among unmatched
+        const icons = unmatched.map(c => c.icon);
+        for(let i = icons.length-1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i+1));
+          [icons[i], icons[j]] = [icons[j], icons[i]];
+        }
+        
+        unmatched.forEach((c, i) => {
+          c.icon = icons[i];
+          const el = document.querySelector(`.card[data-id="${c.id}"] .card-icon`);
+          if(el) el.innerHTML = Icons[c.icon];
+        });
+      },
+      
+      startTimer() {
+        clearInterval(State.timer);
+        State.timer = setInterval(() => {
+          State.time--;
+          this.updateHUD();
+          if(State.time <= 0) this.victory(true);
+        }, 1000);
+      },
+      
+      updateHUD() {
+        document.getElementById('hud-moves').textContent = State.moves;
+        document.getElementById('hud-time').textContent = State.time;
+        document.getElementById('hud-match').textContent = `${State.matches}/${State.totalPairs}`;
+      },
+      
+      victory(timeout=false) {
+        clearInterval(State.timer);
+        Audio.win();
+        
+        // Stars calc
+        let stars = 0;
+        if(!timeout) {
+          const cfg = State.level === 0 ? {p:10, t:90} : Config[State.level-1];
+          const eff = (cfg.p*2) / State.moves;
+          if(eff > 0.9) stars = 3;
+          else if(eff > 0.7) stars = 2;
+          else stars = 1;
+        }
+        
+        // Save progress
+        if(State.level === 0) {
+          localStorage.setItem('ww_daily', Home.getDailySeed());
+          State.stickers.add('golden');
+        } else {
+          const best = State.stars[State.level] || 0;
+          if(stars > best) State.stars[State.level] = stars;
+          if(State.level >= State.unlockedLevels && State.level < Config.length) {
+            State.unlockedLevels = State.level + 1;
+          }
+        }
+        
+        // Rewards
+        let reward = '';
+        if(stars === 3) {
+          State.powerups.wand++;
+          State.powerups.hourglass++;
+          reward = "Rewards: Wand & Hourglass!";
+        } else if(stars === 2) {
+          State.powerups.magnet++;
+          reward = "Reward: Magnet!";
+        } else if(timeout) {
+          reward = "Try again!";
+        }
+        
+        // Show Modal
+        document.getElementById('modal-title').textContent = timeout ? "Time's Up!" : "Level Complete!";
+        document.getElementById('res-moves').textContent = State.moves;
+        document.getElementById('res-time').textContent = State.time;
+        document.getElementById('res-time-box').style.display = State.zen ? 'none' : 'block';
+        document.getElementById('res-reward').textContent = reward;
+        document.getElementById('modal-stars').innerHTML = [1,2,3].map(s => 
+          `<svg class="w-8 h-8" fill="${s<=stars ? '#FFE66D' : '#333'}" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`
+        ).join('');
+        
+        const nextBtn = document.getElementById('btn-next');
+        nextBtn.textContent = State.level === 0 ? "Finish" : (timeout ? "Retry" : "Next");
+        nextBtn.onclick = () => {
+          document.getElementById('modal-victory').classList.remove('active');
+          if(State.level === 0) {
+            UI.navTo('home');
+          } else if(timeout) {
+            Game.startLevel(State.level);
+          } else {
+            if(State.level < Config.length) {
+              Game.startLevel(State.level + 1);
+            } else {
+              UI.navTo('levels');
+            }
+          }
+        };
+        
+        document.getElementById('modal-victory').classList.add('active');
+        Particles.confetti();
+        saveState();
+      }
+    };
+
+    // --- Powerups ---
+    const Powerup = {
+      use(type) {
+        if(State.locked) return;
+        const count = State.powerups[type];
+        if(count <= 0) return;
+        
+        State.powerups[type]--;
+        this.updateUI();
+        Audio.power();
+        
+        if(type === 'wand') {
+          const unmatched = State.cards.filter(c => !c.matched);
+          const map = {};
+          unmatched.forEach(c => {
+            if(!map[c.icon]) map[c.icon] = [];
+            map[c.icon].push(c);
+          });
+          const pair = Object.values(map).find(arr => arr.length >= 2);
+          if(pair) {
+            State.locked = true;
+            const [c1, c2] = pair;
+            c1.matched = c2.matched = true;
+            State.matches++;
+            State.stickers.add(c1.icon);
+            
+            const el1 = document.querySelector(`.card[data-id="${c1.id}"]`);
+            const el2 = document.querySelector(`.card[data-id="${c2.id}"]`);
+            el1.classList.add('flipped', 'matched');
+            el2.classList.add('flipped', 'matched');
+            Particles.burst(el1);
+            Particles.burst(el2);
+            Game.updateHUD();
+            
+            if(State.matches === State.totalPairs) {
+              setTimeout(() => Game.victory(), 300);
+            }
+            State.locked = false;
+          }
+        }
+        else if(type === 'hourglass') {
+          State.time += 15;
+          Game.updateHUD();
+        }
+        else if(type === 'magnet') {
+          const unmatched = State.cards.filter(c => !c.matched && !c.flipped);
+          const map = {};
+          unmatched.forEach(c => {
+            if(!map[c.icon]) map[c.icon] = [];
+            map[c.icon].push(c);
+          });
+          const pair = Object.values(map).find(arr => arr.length >= 2);
+          if(pair) {
+            pair.forEach(c => {
+              const el = document.querySelector(`.card[data-id="${c.id}"]`);
+              if(el) el.classList.add('hint');
+              setTimeout(() => el.classList.remove('hint'), 2000);
+            });
+          }
+        }
+      },
+      
+      updateUI() {
+        ['wand', 'hourglass', 'magnet'].forEach(type => {
+          const cnt = document.getElementById(`cnt-${type}`);
+          const btn = document.getElementById(`pwr-${type}`);
+          if(cnt) cnt.textContent = State.powerups[type];
+          if(btn) btn.disabled = State.powerups[type] <= 0;
+        });
+      }
+    };
+
+    // --- Particles ---
+    const Particles = {
+      burst(el) {
+        // Simplified for performance - using CSS animations on children instead
+        el.style.boxShadow = '0 0 30px var(--bright-yellow)';
+        setTimeout(() => el.style.boxShadow = '', 300);
+      },
+      confetti() {
+        // Simple DOM confetti
+        for(let i=0; i<30; i++) {
+          const c = document.createElement('div');
+          c.style.cssText = `
+            position: fixed; width: 10px; height: 10px; border-radius: 50%;
+            background: ${['#FFE66D','#FF6B9D','#4ECDC4'][i%3]};
+            left: ${50 + (Math.random()-0.5)*20}%; top: 50%;
+            pointer-events: none; z-index: 9999;
+            transition: all ${1+Math.random()}s ease-out;
+          `;
+          document.body.appendChild(c);
+          setTimeout(() => {
+            c.style.transform = `translate(${(Math.random()-0.5)*200}px, ${-200-Math.random()*200}px) scale(0)`;
+            c.style.opacity = '0';
+          }, 50);
+          setTimeout(() => c.remove(), 2000);
+        }
+      }
+    };
+
+    // --- Persistence ---
+    function saveState() {
+      try {
+        const data = {
+          ul: State.unlockedLevels,
+          stars: State.stars,
+          stickers: Array.from(State.stickers),
+          pwr: State.powerups
+        };
+        localStorage.setItem('ww_save', JSON.stringify(data));
+      } catch(e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('ww_save');
+        if(raw) {
+          const data = JSON.parse(raw);
+          State.unlockedLevels = data.ul || 1;
+          State.stars = data.stars || {};
+          State.stickers = new Set(data.stickers || ['cat']);
+          State.powerups = data.pwr || {wand:1, hourglass:1, magnet:2};
+        }
+      } catch(e) {}
+    }
+
+    // --- Init ---
+    window.onload = () => {
+      loadState();
+      CanvasBg.init();
+      Settings.updateUI();
+      Home.updateDailyStatus();
+      UI.navTo('home');
+      setInterval(saveState, 5000);
+    };
+  </script>
+</body>
+</html>
